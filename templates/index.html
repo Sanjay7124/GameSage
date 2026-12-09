@@ -1,0 +1,66 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GameSage</title>
+<style>
+:root{--bg:#f4f3fb;--ink:#1e1b3a;--mut:#5b5878;--card:#fff;--line:#e2dff5;--pur:#6c4df6;--mint:#18b886;--red:#e0475b;--dark:#14122b}
+@media(prefers-color-scheme:dark){:root{--bg:#14122b;--ink:#ecebfa;--mut:#a9a6c9;--card:#221f45;--line:#34306a}}
+*{box-sizing:border-box}body{margin:0;font-family:Segoe UI,Arial,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:var(--dark);color:#fff;padding:18px 5vw;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+h1{margin:0;font-size:26px}h1 span{color:#2ee6a6}.sub{color:#c9c6ee;font-size:13px}
+main{padding:18px 5vw;max-width:1200px;margin:auto}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}.tabs button,.btn{border:1px solid var(--line);background:var(--card);color:var(--ink);padding:9px 16px;border-radius:8px;cursor:pointer;font-size:14px}
+.tabs button.on{background:var(--pur);color:#fff;border-color:var(--pur)}
+.bar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}.bar input,.bar select{padding:9px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px}.card h3{margin:0 0 6px;font-size:16px}
+.thumb img{width:100%;height:100%;object-fit:cover;border-radius:6px;display:block}.thumb{height:90px;overflow:hidden;border-radius:6px;background:linear-gradient(135deg,#6c4df6,#2ee6a6);margin-bottom:10px;background-size:cover;background-position:center}
+.price{font-size:20px;font-weight:700}.old{text-decoration:line-through;color:var(--mut);margin-left:6px;font-size:14px}.mut{color:var(--mut);font-size:13px}
+.badge{display:inline-block;padding:3px 10px;border-radius:20px;font-size:12px;font-weight:700;color:#fff}.buy{background:var(--mint)}.wait{background:var(--red)}
+.row{display:flex;justify-content:space-between;align-items:center;margin-top:8px}.star{cursor:pointer;font-size:20px;background:none;border:0;color:var(--pur)}
+table{width:100%;border-collapse:collapse;background:var(--card);border-radius:10px;overflow:hidden}td,th{padding:10px;border-bottom:1px solid var(--line);text-align:left;font-size:14px}
+.bars div{height:14px;background:var(--pur);border-radius:4px;margin:4px 0}.notice{background:#fff3cd;color:#664d03;padding:10px 14px;border-radius:8px;margin-bottom:14px;font-size:14px}
+.alert{background:#d1f5e6;color:#0b5b3e;padding:10px 14px;border-radius:8px;margin-bottom:14px;font-size:14px}
+a{color:var(--pur)}
+</style></head><body>
+<header><div><h1>Game<span>Sage</span></h1><div class="sub">AI-based game purchase assistant &middot; prices in INR</div></div>
+<div><span class="sub" id="upd">loading...</span> <button class="btn" onclick="load(1)">Refresh</button></div></header>
+<main><div id="note"></div><div id="alerts"></div>
+<div class="tabs" id="tabs"></div><div id="view"></div></main>
+<script>
+let D=null,tab='deals',wl=[];try{wl=JSON.parse(localStorage.wl||'[]')}catch(e){}
+const T={deals:'Best Deals',free:'Free Games',pop:'Popular',wish:'Wishlist',model:'Model & Sources'};
+const inr=u=>'₹'+Math.round(u*D.fx).toLocaleString('en-IN');
+const th=u=>`<div class="thumb">${u?`<img src="${u}" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`:''}</div>`;
+function save(){try{localStorage.wl=JSON.stringify(wl)}catch(e){}}
+function tog(t){wl=wl.includes(t)?wl.filter(x=>x!==t):[...wl,t];save();render()}
+async function load(r){document.getElementById('upd').textContent='fetching live data...';
+ try{D=await (await fetch('/api/data'+(r?'?refresh=1':''))).json()}catch(e){document.getElementById('upd').textContent='Error loading data: '+e.message+' (see the console window)';return}
+ document.getElementById('upd').textContent='Updated '+D.updated+' · USD1 = ₹'+D.fx.toFixed(2);
+ const bad=Object.entries(D.status).filter(([k,v])=>v!='live');
+ document.getElementById('note').innerHTML=bad.length?'<div class="notice">Some sources are not live: '+bad.map(([k,v])=>'<b>'+k+'</b> ('+v+')').join('; ')+'. Press Refresh to retry.</div>':'';
+ render()}
+function render(){document.getElementById('tabs').innerHTML=Object.entries(T).map(([k,v])=>`<button class="${k==tab?'on':''}" onclick="tab='${k}';render()">${v}</button>`).join('');
+ const hit=D.deals.filter(d=>wl.includes(d.title)&&d.advice=='BUY NOW');
+ document.getElementById('alerts').innerHTML=hit.length?`<div class="alert">Wishlist alert: <b>${hit.map(d=>d.title).join(', ')}</b> ${hit.length>1?'are':'is'} at a good price right now.</div>`:'';
+ ({deals,free,pop,wish,model})[tab]()}
+function card(d){return `<div class="card">${th(d.thumb)}<h3>${d.title}</h3>
+ <div><span class="price">${inr(d.sale)}</span><span class="old">${inr(d.normal)}</span> <span class="mut">-${Math.round(d.savings)}%</span></div>
+ <div class="mut">Steam rating ${d.rating}% &middot; ${Number(d.players).toLocaleString('en-IN')} ${D.pop_label=='Players'?'playing':'reviews'}</div>
+ <div class="row"><span><span class="badge ${d.advice=='BUY NOW'?'buy':'wait'}">${d.advice}</span> <span class="mut">${Math.round(d.buy_prob*100)}% confidence</span></span>
+ <button class="star" onclick="tog(${JSON.stringify(d.title).replace(/"/g,'&quot;')})">${wl.includes(d.title)?'★':'☆'}</button></div></div>`}
+function deals(){document.getElementById('view').innerHTML=`<div class="bar"><input id="q" placeholder="Search game" oninput="fd()"><input id="bud" type="number" placeholder="Max budget (₹)" oninput="fd()">
+ <select id="adv" onchange="fd()"><option value="">All advice</option><option>BUY NOW</option><option>WAIT</option></select></div><div class="grid" id="g"></div>`;fd()}
+function fd(){const q=(document.getElementById('q').value||'').toLowerCase(),b=+document.getElementById('bud').value,a=document.getElementById('adv').value;
+ document.getElementById('g').innerHTML=D.deals.filter(d=>d.title.toLowerCase().includes(q)&&(!b||d.sale*D.fx<=b)&&(!a||d.advice==a)).map(card).join('')||'<p class="mut">No games match.</p>'}
+function free(){const g=x=>`<div class="card">${th(x.image)}<h3>${x.title}</h3><div class="mut">${x.worth?'Worth '+x.worth+' · ends '+x.end:x.genre+' · '+x.platform}</div><p class="mut">${x.desc||x.platforms||''}</p><a href="${x.url}" target="_blank" rel="noopener">Open</a></div>`;
+ if(!D.free.giveaways.length&&!D.free.f2p.length){document.getElementById('view').innerHTML='<p class="mut">Free-game sources are unreachable right now. Press Refresh to retry.</p>';return}
+ document.getElementById('view').innerHTML=`<h2>Free giveaways right now</h2><div class="grid">${D.free.giveaways.map(g).join('')}</div><h2>Popular free-to-play</h2><div class="grid">${D.free.f2p.map(g).join('')}</div>`}
+function pop(){const m=Math.max(...D.popular.map(p=>p.players))||1;
+ document.getElementById('view').innerHTML=`<h2>Most played right now</h2><table><tr><th>#</th><th>Game</th><th>${D.pop_label}</th><th></th><th>Price</th><th>Advice</th></tr>${D.popular.map((p,i)=>`<tr><td>${i+1}</td><td>${p.title}</td><td>${p.players.toLocaleString('en-IN')}</td><td class="bars" style="width:30%"><div style="width:${p.players/m*100}%"></div></td><td>${inr(p.sale)}</td><td>${p.advice}</td></tr>`).join('')}</table>`}
+function wish(){const l=D.deals.filter(d=>wl.includes(d.title));document.getElementById('view').innerHTML=l.length?`<div class="grid">${l.map(card).join('')}</div>`:'<p class="mut">Star a game on Best Deals to add it here. You get an alert when it is a good time to buy.</p>'}
+function model(){const m=D.model,s=m.scores||{};
+ document.getElementById('view').innerHTML=`<h2>Data sources</h2><table>${Object.entries(D.status).filter(([k])=>k!='error').map(([k,v])=>`<tr><td>${k}</td><td>${v}</td></tr>`).join('')}<tr><td>Stored snapshots (SQLite)</td><td>${D.snapshots}</td></tr></table>
+ <h2>Model performance</h2><p class="mut">Trained on ${m.trained_on} live games. Label: price within 10% of the all-time low = buy. Best model: <b>${m.best||'rule-based'}</b>. ${m.note||''}</p>
+ <table><tr><th>Model</th><th>Accuracy</th><th>Precision</th><th>Recall</th><th>F1</th></tr>${Object.entries(s).map(([k,v])=>`<tr><td>${k}</td><td>${v.accuracy}</td><td>${v.precision}</td><td>${v.recall}</td><td>${v.f1}</td></tr>`).join('')}</table>
+ <h2>Feature importance</h2><table>${Object.entries(m.importance||{}).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<tr><td>${k}</td><td class="bars" style="width:60%"><div style="width:${v*300}%"></div></td><td>${v}</td></tr>`).join('')}</table>`}
+load();
+</script></body></html>
